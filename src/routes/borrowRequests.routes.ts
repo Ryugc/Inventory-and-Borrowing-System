@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { createBorrowRequest, listMyRequests, listPendingRequests } from "../controllers/borrowRequestController.js";
 import { authenticate, authorize } from "../middleware/auth.js";
-import { checkout } from "../controllers/loanController.js";
+import { cancelRequest, checkout, rejectRequest } from "../controllers/loanController.js";
 import { Role } from "../types/index.js";
 export const borrowRequestsRouter = Router();
 borrowRequestsRouter.post("/", authenticate, authorize(Role.BORROWER), createBorrowRequest);
@@ -9,3 +9,5 @@ borrowRequestsRouter.get("/", authenticate, authorize(Role.CUSTODIAN), listPendi
 borrowRequestsRouter.get("/pending", authenticate, authorize(Role.CUSTODIAN), listPendingRequests);
 borrowRequestsRouter.get("/my", authenticate, authorize(Role.BORROWER), listMyRequests);
 borrowRequestsRouter.post("/:id/checkout", authenticate, authorize(Role.CUSTODIAN), checkout);
+borrowRequestsRouter.post("/:id/reject", authenticate, authorize(Role.CUSTODIAN), rejectRequest);
+borrowRequestsRouter.post("/:id/cancel", authenticate, authorize(Role.BORROWER), cancelRequest);
