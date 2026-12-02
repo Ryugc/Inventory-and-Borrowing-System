@@ -1,10 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
-import { HttpError } from "../middleware/error.js";
+import { HttpError, sendError } from "../middleware/error.js";
 import { inventoryService } from "../services/inventoryService.js";
 
 export async function checkout(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    if (!req.principal) { res.status(401).json({ error: "Unauthorized" }); return; }
+    if (!req.principal) { sendError(res, 401, "Unauthorized"); return; }
     const rawDueDate: unknown = req.body?.dueAt !== undefined ? req.body.dueAt : req.body?.dueDate;
     if (rawDueDate !== undefined && typeof rawDueDate !== "string") {
       throw new HttpError(400, "Invalid due date");
@@ -16,7 +16,7 @@ export async function checkout(req: Request, res: Response, next: NextFunction):
 
 export async function listActiveLoans(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    if (!req.principal) { res.status(401).json({ error: "Unauthorized" }); return; }
+    if (!req.principal) { sendError(res, 401, "Unauthorized"); return; }
     res.status(200).json(await inventoryService.listActiveLoans(req.principal));
   } catch (error) { next(error); }
 }
