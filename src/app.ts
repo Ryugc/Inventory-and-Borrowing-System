@@ -5,6 +5,7 @@ import { authRouter } from "./routes/auth.routes.js";
 import { assetsRouter } from "./routes/assets.routes.js";
 import { borrowRequestsRouter } from "./routes/borrowRequests.routes.js";
 import { loansRouter } from "./routes/loans.routes.js";
+import { reportsRouter } from "./routes/reports.routes.js";
 import { errorHandler } from "./middleware/error.js";
 
 export const app = express();
@@ -24,4 +25,5 @@ app.use("/api/auth", authRouter);
 app.use("/api/assets", assetsRouter);
 app.use("/api/borrow-requests", borrowRequestsRouter);
 app.use("/api/loans", loansRouter);
+app.use("/api/reports", reportsRouter);
 app.use(errorHandler);
