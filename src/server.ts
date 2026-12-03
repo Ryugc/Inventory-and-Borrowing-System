@@ -1,3 +1,4 @@
+import "./bootstrap.js";
 import { app } from "./app.js";
 
 export { app };

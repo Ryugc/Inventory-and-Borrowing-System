@@ -31,7 +31,7 @@ async function api(path, options = {}) {
   let body = null;
   try { body = await response.json(); } catch (_) {}
   if (!response.ok) {
-    const message = String(body?.error || `Request failed (${response.status})`);
+    const message = String(body?.error?.message || (typeof body?.error === "string" ? body.error : "") || `Request failed (${response.status})`);
     showHttpAlert(response.status, message);
     throw new Error(`HTTP ${response.status} Error: ${message}`);
   }
