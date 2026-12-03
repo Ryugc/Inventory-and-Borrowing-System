@@ -100,7 +100,7 @@ async function loadRequests() {
             <p>Requested ${formatDate(request.requestDate)}</p>
             ${request.dueDate ? `<p>Due ${formatDate(request.dueDate)}</p>` : ""}
           </div>
-          <span class="status ${overdue ? "status-overdue" : "status-other"}">${escapeHtml(overdue ? "OVERDUE" : request.status)}</span>
+          <span class="status ${overdue ? "status-overdue" : "status-other"}">${escapeHtml(overdue ? "OVERDUE" : request.status)}</span>${request.status === "PENDING" ? `<button class="button button-secondary cancel-button" type="button" data-id="${escapeHtml(request.id)}">Cancel</button>` : ""}
         </article>`;
     }).join("") : `<p class="muted">No borrow requests yet.</p>`;
   } catch (error) {
@@ -140,7 +140,7 @@ async function loadPendingRequests() {
           <p>Borrower: ${escapeHtml(request.borrower.email)}</p>
           <p>Submitted: ${formatDate(request.requestDate)}</p>
         </div>
-        <button class="button approve-button" type="button" data-id="${escapeHtml(request.id)}">Approve / Checkout</button>
+        <div class="actions"><button class="button approve-button" type="button" data-id="${escapeHtml(request.id)}">Approve / Checkout</button><button class="button button-secondary reject-button" type="button" data-id="${escapeHtml(request.id)}">Reject</button></div>
       </article>`).join("") : `<p class="muted">No pending borrow requests.</p>`;
   } catch (error) {
     handleApiError(error);
@@ -292,6 +292,29 @@ $("#pendingRequestList").addEventListener("click", (event) => {
   showNotice("Request selected. Review the due date and confirm Checkout.");
 });
 
+$("#pendingRequestList").addEventListener("click", async (event) => {
+  const button = event.target.closest(".reject-button");
+  if (!button) return;
+  try {
+    await api(`/borrow-requests/${encodeURIComponent(button.dataset.id)}/reject`, { method: "POST" });
+    showNotice("Request rejected.");
+    await loadPendingRequests();
+  } catch (error) {
+    handleApiError(error);
+  }
+});
+
+$("#requestList").addEventListener("click", async (event) => {
+  const button = event.target.closest(".cancel-button");
+  if (!button) return;
+  try {
+    await api(`/borrow-requests/${encodeURIComponent(button.dataset.id)}/cancel`, { method: "POST" });
+    showNotice("Request cancelled.");
+    await loadRequests();
+  } catch (error) {
+    handleApiError(error);
+  }
+});
 $("#loanList").addEventListener("click", async (event) => {
   const button = event.target.closest(".return-button");
   if (!button) return;
