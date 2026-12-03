@@ -7,7 +7,6 @@ import { borrowRequestsRouter } from "./routes/borrowRequests.routes.js";
 import { loansRouter } from "./routes/loans.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.js";
 import { reportsRouter } from "./routes/reports.routes.js";
-import { errorHandler } from "./middleware/error.js";
 
 export const app = express();
 app.use(express.json());
