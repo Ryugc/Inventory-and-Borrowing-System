@@ -53,7 +53,7 @@ function escapeHtml(value) {
 function switchView(viewName) {
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.view === viewName));
   document.querySelectorAll(".panel").forEach((panel) => panel.classList.add("hidden"));
-  $(`#${viewName === "catalog" ? "catalog" : viewName === "requests" ? "requests" : "loans"}Panel`)?.classList.remove("hidden");
+  $(`#${viewName === "catalog" ? "catalog" : viewName === "requests" ? "requests" : viewName === "report" ? "report" : "loans"}Panel`)?.classList.remove("hidden");
 }
 
 async function loadCatalog() {
@@ -100,7 +100,7 @@ async function loadRequests() {
             <p>Requested ${formatDate(request.requestDate)}</p>
             ${request.dueDate ? `<p>Due ${formatDate(request.dueDate)}</p>` : ""}
           </div>
-          <span class="status ${overdue ? "status-overdue" : "status-other"}">${escapeHtml(overdue ? "OVERDUE" : request.status)}</span>
+          <span class="status ${overdue ? "status-overdue" : "status-other"}">${escapeHtml(overdue ? "OVERDUE" : request.status)}</span>${request.status === "PENDING" ? `<button class="button button-secondary cancel-button" type="button" data-id="${escapeHtml(request.id)}">Cancel</button>` : ""}
         </article>`;
     }).join("") : `<p class="muted">No borrow requests yet.</p>`;
   } catch (error) {
@@ -140,13 +140,31 @@ async function loadPendingRequests() {
           <p>Borrower: ${escapeHtml(request.borrower.email)}</p>
           <p>Submitted: ${formatDate(request.requestDate)}</p>
         </div>
-        <button class="button approve-button" type="button" data-id="${escapeHtml(request.id)}">Approve / Checkout</button>
+        <div class="actions"><button class="button approve-button" type="button" data-id="${escapeHtml(request.id)}">Approve / Checkout</button><button class="button button-secondary reject-button" type="button" data-id="${escapeHtml(request.id)}">Reject</button></div>
       </article>`).join("") : `<p class="muted">No pending borrow requests.</p>`;
   } catch (error) {
     handleApiError(error);
   }
 }
 
+async function loadUtilization() {
+  if (state.role !== "CUSTODIAN") return;
+  try {
+    const report = await api("/api/reports/utilization");
+    const statusRows = Object.entries(report.assetsByStatus)
+      .map(([status, count]) => `<p>${escapeHtml(status)}: ${escapeHtml(count)}</p>`).join("");
+    const categoryRows = report.assetsByCategory.length
+      ? report.assetsByCategory.map((row) => `<p>${escapeHtml(row.category)}: ${escapeHtml(row.count)}</p>`).join("")
+      : `<p class="muted">No categories yet.</p>`;
+    $("#reportContent").innerHTML = `
+      <article class="list-item"><div><strong>Total assets</strong><p id="reportTotalAssets">${escapeHtml(report.totalAssets)}</p></div></article>
+      <article class="list-item"><div><strong>Assets by status</strong>${statusRows}</div></article>
+      <article class="list-item"><div><strong>Assets by category</strong>${categoryRows}</div></article>
+      <article class="list-item"><div><strong>Loans</strong><p>Active loans: ${escapeHtml(report.activeLoans)}</p><p>Overdue loans: ${escapeHtml(report.overdueLoans)}</p></div></article>`;
+  } catch (error) {
+    handleApiError(error);
+  }
+}
 function enterApp(session) {
   state.token = session.token;
   state.role = session.role;
@@ -158,6 +176,7 @@ function enterApp(session) {
   $("#roleBadge").textContent = session.role;
   $("#borrowerTab").classList.toggle("hidden", session.role !== "BORROWER");
   $("#custodianTab").classList.toggle("hidden", session.role !== "CUSTODIAN");
+  $("#reportTab").classList.toggle("hidden", session.role !== "CUSTODIAN");
   $("#assetForm").classList.toggle("hidden", session.role !== "CUSTODIAN");
   $("#borrowRequestInfo").classList.toggle("hidden", session.role !== "BORROWER");
   switchView("catalog");
@@ -200,6 +219,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
       loadLoans();
     }
     if (tab.dataset.view === "catalog") loadCatalog();
+    if (tab.dataset.view === "report") loadUtilization();
   });
 });
 
@@ -292,6 +312,29 @@ $("#pendingRequestList").addEventListener("click", (event) => {
   showNotice("Request selected. Review the due date and confirm Checkout.");
 });
 
+$("#pendingRequestList").addEventListener("click", async (event) => {
+  const button = event.target.closest(".reject-button");
+  if (!button) return;
+  try {
+    await api(`/borrow-requests/${encodeURIComponent(button.dataset.id)}/reject`, { method: "POST" });
+    showNotice("Request rejected.");
+    await loadPendingRequests();
+  } catch (error) {
+    handleApiError(error);
+  }
+});
+
+$("#requestList").addEventListener("click", async (event) => {
+  const button = event.target.closest(".cancel-button");
+  if (!button) return;
+  try {
+    await api(`/borrow-requests/${encodeURIComponent(button.dataset.id)}/cancel`, { method: "POST" });
+    showNotice("Request cancelled.");
+    await loadRequests();
+  } catch (error) {
+    handleApiError(error);
+  }
+});
 $("#loanList").addEventListener("click", async (event) => {
   const button = event.target.closest(".return-button");
   if (!button) return;
@@ -322,6 +365,7 @@ $("#logoutButton").addEventListener("click", () => {
 $("#refreshCatalogButton").addEventListener("click", loadCatalog);
 $("#refreshRequestsButton").addEventListener("click", loadRequests);
 $("#refreshPendingButton").addEventListener("click", loadPendingRequests);
+$("#refreshReportButton").addEventListener("click", loadUtilization);
 
 function setDefaultDueDate() {
   const dueAt = $("#dueAt");
