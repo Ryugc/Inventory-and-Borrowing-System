@@ -159,6 +159,55 @@ export const inventoryService = {
     });
   },
 
+  async utilizationReport() {
+    const now = new Date();
+    const unreturned = { returnDate: null, status: { in: ["ACTIVE", "OVERDUE"] as ("ACTIVE" | "OVERDUE")[] } };
+    const [totalAssets, byStatus, byCategory, activeLoans, overdueLoans] = await Promise.all([
+      prisma.asset.count(),
+      prisma.asset.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.asset.groupBy({ by: ["category"], _count: { _all: true }, orderBy: { category: "asc" } }),
+      prisma.loanRecord.count({ where: unreturned }),
+      prisma.loanRecord.count({ where: { ...unreturned, dueDate: { lt: now } } })
+    ]);
+    const assetsByStatus: Record<string, number> = { AVAILABLE: 0, CHECKED_OUT: 0, MAINTENANCE: 0 };
+    for (const row of byStatus) assetsByStatus[row.status] = row._count._all;
+    return {
+      totalAssets,
+      assetsByStatus,
+      assetsByCategory: byCategory.map(row => ({ category: row.category, count: row._count._all })),
+      activeLoans,
+      overdueLoans
+    };
+  },
+
+  async rejectRequest(requestId: string) {
+    return prisma.$transaction(async (tx) => {
+      const found = await tx.borrowRequest.findUnique({ where: { id: requestId } });
+      if (!found) throw new HttpError(404, "Borrow request not found");
+      await lockAsset(tx, found.assetId);
+      const request = await tx.borrowRequest.findUniqueOrThrow({ where: { id: requestId } });
+      if (request.status !== "PENDING") throw new HttpError(409, "Request is no longer pending");
+      return tx.borrowRequest.update({
+        where: { id: request.id },
+        data: { status: "REJECTED", resolvedDate: new Date() }
+      });
+    });
+  },
+
+  async cancelRequest(requestId: string, principal: AuthPrincipal) {
+    return prisma.$transaction(async (tx) => {
+      const found = await tx.borrowRequest.findUnique({ where: { id: requestId } });
+      if (!found) throw new HttpError(404, "Borrow request not found");
+      if (found.borrowerId !== principal.id) throw new HttpError(403, "Forbidden");
+      await lockAsset(tx, found.assetId);
+      const request = await tx.borrowRequest.findUniqueOrThrow({ where: { id: requestId } });
+      if (request.status !== "PENDING") throw new HttpError(409, "Request is no longer pending");
+      return tx.borrowRequest.update({
+        where: { id: request.id },
+        data: { status: "CANCELLED", resolvedDate: new Date() }
+      });
+    });
+  },
   async listMyRequests(principal: AuthPrincipal) {
     const requests = await prisma.borrowRequest.findMany({
       where: { borrowerId: principal.id },
