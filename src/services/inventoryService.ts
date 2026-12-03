@@ -157,6 +157,27 @@ export const inventoryService = {
     });
   },
 
+  async utilizationReport() {
+    const now = new Date();
+    const unreturned = { returnDate: null, status: { in: ["ACTIVE", "OVERDUE"] as ("ACTIVE" | "OVERDUE")[] } };
+    const [totalAssets, byStatus, byCategory, activeLoans, overdueLoans] = await Promise.all([
+      prisma.asset.count(),
+      prisma.asset.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.asset.groupBy({ by: ["category"], _count: { _all: true }, orderBy: { category: "asc" } }),
+      prisma.loanRecord.count({ where: unreturned }),
+      prisma.loanRecord.count({ where: { ...unreturned, dueDate: { lt: now } } })
+    ]);
+    const assetsByStatus: Record<string, number> = { AVAILABLE: 0, CHECKED_OUT: 0, MAINTENANCE: 0 };
+    for (const row of byStatus) assetsByStatus[row.status] = row._count._all;
+    return {
+      totalAssets,
+      assetsByStatus,
+      assetsByCategory: byCategory.map(row => ({ category: row.category, count: row._count._all })),
+      activeLoans,
+      overdueLoans
+    };
+  },
+
   async rejectRequest(requestId: string) {
     return prisma.$transaction(async (tx) => {
       const found = await tx.borrowRequest.findUnique({ where: { id: requestId } });

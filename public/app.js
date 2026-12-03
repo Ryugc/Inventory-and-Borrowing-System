@@ -53,7 +53,7 @@ function escapeHtml(value) {
 function switchView(viewName) {
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.view === viewName));
   document.querySelectorAll(".panel").forEach((panel) => panel.classList.add("hidden"));
-  $(`#${viewName === "catalog" ? "catalog" : viewName === "requests" ? "requests" : "loans"}Panel`)?.classList.remove("hidden");
+  $(`#${viewName === "catalog" ? "catalog" : viewName === "requests" ? "requests" : viewName === "report" ? "report" : "loans"}Panel`)?.classList.remove("hidden");
 }
 
 async function loadCatalog() {
@@ -147,6 +147,24 @@ async function loadPendingRequests() {
   }
 }
 
+async function loadUtilization() {
+  if (state.role !== "CUSTODIAN") return;
+  try {
+    const report = await api("/api/reports/utilization");
+    const statusRows = Object.entries(report.assetsByStatus)
+      .map(([status, count]) => `<p>${escapeHtml(status)}: ${escapeHtml(count)}</p>`).join("");
+    const categoryRows = report.assetsByCategory.length
+      ? report.assetsByCategory.map((row) => `<p>${escapeHtml(row.category)}: ${escapeHtml(row.count)}</p>`).join("")
+      : `<p class="muted">No categories yet.</p>`;
+    $("#reportContent").innerHTML = `
+      <article class="list-item"><div><strong>Total assets</strong><p id="reportTotalAssets">${escapeHtml(report.totalAssets)}</p></div></article>
+      <article class="list-item"><div><strong>Assets by status</strong>${statusRows}</div></article>
+      <article class="list-item"><div><strong>Assets by category</strong>${categoryRows}</div></article>
+      <article class="list-item"><div><strong>Loans</strong><p>Active loans: ${escapeHtml(report.activeLoans)}</p><p>Overdue loans: ${escapeHtml(report.overdueLoans)}</p></div></article>`;
+  } catch (error) {
+    handleApiError(error);
+  }
+}
 function enterApp(session) {
   state.token = session.token;
   state.role = session.role;
@@ -158,6 +176,7 @@ function enterApp(session) {
   $("#roleBadge").textContent = session.role;
   $("#borrowerTab").classList.toggle("hidden", session.role !== "BORROWER");
   $("#custodianTab").classList.toggle("hidden", session.role !== "CUSTODIAN");
+  $("#reportTab").classList.toggle("hidden", session.role !== "CUSTODIAN");
   $("#assetForm").classList.toggle("hidden", session.role !== "CUSTODIAN");
   $("#borrowRequestInfo").classList.toggle("hidden", session.role !== "BORROWER");
   switchView("catalog");
@@ -200,6 +219,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
       loadLoans();
     }
     if (tab.dataset.view === "catalog") loadCatalog();
+    if (tab.dataset.view === "report") loadUtilization();
   });
 });
 
@@ -345,6 +365,7 @@ $("#logoutButton").addEventListener("click", () => {
 $("#refreshCatalogButton").addEventListener("click", loadCatalog);
 $("#refreshRequestsButton").addEventListener("click", loadRequests);
 $("#refreshPendingButton").addEventListener("click", loadPendingRequests);
+$("#refreshReportButton").addEventListener("click", loadUtilization);
 
 function setDefaultDueDate() {
   const dueAt = $("#dueAt");

@@ -47,6 +47,7 @@
           <button class="tab active" type="button" data-view="catalog">Catalog</button>
           <button id="borrowerTab" class="tab" type="button" data-view="requests">My requests</button>
           <button id="custodianTab" class="tab hidden" type="button" data-view="loans">Active loans</button>
+          <button id="reportTab" class="tab hidden" type="button" data-view="report">Utilization report</button>
         </nav>
 
         <section id="catalogPanel" class="panel">
@@ -107,7 +108,18 @@
           <div id="requestList" class="list"></div>
         </section>
 
-        <section id="loansPanel" class="panel hidden">
+        <section id="reportPanel" class="panel hidden">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Custodian desk</p>
+              <h2>Utilization report</h2>
+            </div>
+            <button id="refreshReportButton" class="button button-secondary" type="button">Refresh</button>
+          </div>
+          <div id="reportContent" class="list"></div>
+        </section>
+
+<section id="loansPanel" class="panel hidden">
           <div class="section-heading">
             <div>
               <p class="eyebrow">Custodian desk</p>
