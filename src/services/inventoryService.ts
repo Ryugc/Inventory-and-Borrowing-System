@@ -176,6 +176,8 @@ export const inventoryService = {
       activeLoans,
       overdueLoans
     };
+  },
+
   async rejectRequest(requestId: string) {
     return prisma.$transaction(async (tx) => {
       const found = await tx.borrowRequest.findUnique({ where: { id: requestId } });
