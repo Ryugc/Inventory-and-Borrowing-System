@@ -34,6 +34,19 @@ export function validateConfig(env: NodeJS.ProcessEnv): AppConfig {
     }
   }
 
+  const rawLoanDays = env.MAX_LOAN_DAYS?.trim();
+  if (rawLoanDays && !LOAN_DAYS_PATTERN.test(rawLoanDays)) {
+    problems.push("MAX_LOAN_DAYS must be a whole number of days between 1 and 999");
+  }
   if (problems.length > 0) throw new ConfigError(problems);
   return { port };
+}
+
+// CHG-02 (BR-06): maximum loan duration in days. Defaults to 14. Read at call time so tests can set it.
+const LOAN_DAYS_PATTERN = /^[1-9]\d{0,2}$/;
+export const DEFAULT_MAX_LOAN_DAYS = 14;
+
+export function getMaxLoanDays(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.MAX_LOAN_DAYS?.trim();
+  return raw && LOAN_DAYS_PATTERN.test(raw) ? Number(raw) : DEFAULT_MAX_LOAN_DAYS;
 }

@@ -1,3 +1,4 @@
+import { getMaxLoanDays } from "../config.js";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { HttpError } from "../middleware/error.js";
@@ -120,7 +121,8 @@ export const inventoryService = {
   async checkout(requestId: string, dueAt: string | undefined, principal: AuthPrincipal) {
     const DAY_MS = 24 * 60 * 60 * 1000;
     const MIN_LOAN_MS = 1 * DAY_MS;
-    const MAX_LOAN_MS = 14 * DAY_MS;
+    const maxLoanDays = getMaxLoanDays();
+    const MAX_LOAN_MS = maxLoanDays * DAY_MS;
     const checkoutDate = new Date();
     const dueDate = dueAt === undefined
       ? new Date(checkoutDate.getTime() + MAX_LOAN_MS)
@@ -132,7 +134,7 @@ export const inventoryService = {
 
     const durationMs = dueDate.getTime() - checkoutDate.getTime();
     if (durationMs < MIN_LOAN_MS || durationMs > MAX_LOAN_MS) {
-      throw new HttpError(400, "Due date must be between 1 and 14 days after checkout");
+      throw new HttpError(400, `Due date must be between 1 and ${maxLoanDays} days after checkout`);
     }
 
     return prisma.$transaction(async (tx) => {
